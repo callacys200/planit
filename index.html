@@ -641,6 +641,19 @@
     .hexart{max-width:230px;margin:0 auto}
   }
 
+  /* ---- the notice about what PlanIt is becoming ---- */
+  .modal.pivot .welcomebody h2{max-width:26ch}
+  .welcomeeyebrow.warn{color:var(--rule)}
+  .pivotbody{margin:0 0 14px;font-size:14.5px;line-height:1.6;color:var(--ink60)}
+  .pivottodo{border:1px solid var(--line);border-radius:9px;padding:13px 15px;margin-bottom:14px;
+    background:var(--soft)}
+  .pivottodo b{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--ink35);margin-bottom:8px}
+  .pivottodo ol{margin:0;padding-left:18px;display:grid;gap:8px}
+  .pivottodo li{font-size:13.5px;line-height:1.5;color:var(--ink)}
+  .pivotsoon{margin:4px 0 0;font-size:12.5px;line-height:1.55;color:var(--ink35);
+    padding:10px 12px;border-radius:7px;border:1px dashed var(--line)}
+
   /* ---- the first thing a new account sees ---- */
   .welcomescrim{z-index:9100}
   .modal.welcome{width:min(560px,100%);display:flex;flex-direction:column;max-height:88vh}
@@ -8982,7 +8995,7 @@ const GMark = () => (
 // fails to load, the drawn mark below is used instead so nothing looks broken.
 // Bumped every time a file is handed over, so a build can be identified
 // without printing a version number next to the wordmark.
-const BUILD = 'b8077';
+const BUILD = 'b8310';
 const LOGO_SRC = 'logo.png?v=4';
 // The homepage photograph, graded to the palette. Two files rather than one
 // CSS filter, because a filter that works on cream washes out on charcoal.
@@ -12118,6 +12131,34 @@ const RANGES = [['week','This week'],['month','This month'],['all','All time']];
 /* What is actually new, newest first. An id is never reused: the unread count
    is worked out from the ids somebody has already seen, so reusing one would
    hide an announcement from everybody who had read the old one. */
+/* The pivot, as a notice rather than a popup: the popup is seen once, and
+   somebody who dismissed it at a bus stop needs to be able to find it again.
+   It leaves the list once the date has passed and the tabs are gone, because
+   by then it is describing something nobody can act on. */
+function pivotNotice(d = new Date()){
+  const when = new Date(PIVOT_DATE + 'T23:59:00');
+  const gone = new Date(when); gone.setDate(gone.getDate() + 30);
+  if(d > gone) return null;
+  const past = d > when;
+  const day = when.toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+  return {
+    id: PIVOT_KEY,
+    tag: past ? 'Changed' : 'Closing ' + day,
+    title: past
+      ? 'List It and Organize It have closed'
+      : 'List It and Organize It are closing on ' + day,
+    body: (past
+      ? 'The planner side of PlanIt has closed. '
+      : 'Copy anything you still need out of them before then, into Google Calendar, Apple Calendar, Notion or paper. Your weekly view prints with Ctrl+P, or Cmd+P on a Mac. ')
+      + 'Brag It is unaffected: every activity, honor, certification and teacher note stays, '
+      + 'and so does résumé export. Parents keep read-only access through View It. '
+      + 'We are building toward the college admissions side instead: profiles of accepted '
+      + 'applicants, college fit based on your bragsheet, and estimated timelines for activities. '
+      + 'None of those are in PlanIt yet.',
+    goto: past ? ['brag', 'sheet'] : ['organize', 'daily'],
+  };
+}
+
 const NEWS_FIXED = [
   {id:'teacher-anecdotes', tag:'New', title:'Teacher anecdotes are now available in Brag It',
    body:'Teacher anecdotes are now available in Brag It! List important memories that show, not tell, how great of a student you were in their class so they have something to write about in recommendation letters.'},
@@ -12189,7 +12230,8 @@ function bragNudge(d, ctx){
 const newsList = (d = new Date(), ctx = null) => {
   const yearly = classNotice(d);
   const nudge = bragNudge(d, ctx);
-  return [nudge, yearly, ...NEWS_FIXED].filter(Boolean);
+  // the pivot goes first: it is the only one with a deadline on it
+  return [pivotNotice(d), nudge, yearly, ...NEWS_FIXED].filter(Boolean);
 };
 
 function NewsPanel({onClose, readIds, markRead, requests = [], onDecide, report, reportDue, referralReady, refCount, onOpenReferral, isAdmin, onGo, newsCtx, onStopNews}){
@@ -12369,15 +12411,17 @@ function welcomeCards(isParent){
     ],
     go:['brag', 'sheet'], goLabel:'Open Brag It',
   };
+  /* These two are closing. A new account should not be shown round a part of
+     PlanIt that will not be here in a few weeks, so the card says what is
+     happening rather than selling it. */
   const lists = {
-    key:'lists', eyebrow:'List It and Organize It', title:'Write it anywhere, then drag it into a time.',
+    key:'lists', eyebrow:'List It and Organize It', title:'These two are closing.',
     points:[
-      'Anything you add in List It turns up unscheduled in Organize It.',
-      'Drag it onto the day to give it a time. Drag it back off to take the time away.',
-      'Every task carries what it will cost you, and the day adds that up.',
-      'Double-click a block to open it, subtasks and all.',
+      'The planner side of PlanIt closes on ' + pivotWords().date + '. After that these two tabs are gone.',
+      'They still work until then, so you are welcome to use them, but do not move your life into them.',
+      'For a calendar, Google Calendar and Apple Calendar both do this well and are free.',
+      'Brag It is the part we are building on, and it is not going anywhere.',
     ],
-    go:['list', 'daily'], goLabel:'Open List It',
   };
   const watch = {
     key:'watch', eyebrow:'View It', title:"Following along, without taking over.",
@@ -12438,6 +12482,149 @@ function Welcome({isParent, onDone, goTo}){
       </div>
       {legal && <LegalModal kind={legal} onClose={() => setLegal(null)} />}
     </>
+  );
+}
+
+/* ---- what PlanIt is becoming ----
+
+   Shown once to every account, new and old, the next time they sign in.
+   It is not a tour and not a boast: two sections of it are bad news for
+   anybody who keeps a schedule here, and that part goes first. The features
+   at the end are written as work in progress, because that is what they are
+   and saying otherwise would be a promise PlanIt cannot keep yet.
+
+   PIVOT_DATE is the one thing to change when the date moves. */
+const PIVOT_DATE = '2027-01-08';
+const PIVOT_KEY  = 'pivot-2027-01';
+
+function pivotWords(){
+  const d = new Date(PIVOT_DATE + 'T23:59:00');
+  const left = Math.ceil((d - Date.now()) / 86400000);
+  return {
+    date: d.toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'}),
+    left,
+    past: left <= 0,
+  };
+}
+
+function PivotNotice({isParent, planCount, onClose, toast}){
+  const w = pivotWords();
+  const [i, setI] = useState(0);
+
+  /* A parent never had a planner here, so the first card would be telling
+     them to rescue something they do not have. They start at what changes
+     for them. */
+  const cards = [
+    !isParent && {
+      key:'going',
+      eyebrow: w.past ? 'List It and Organize It have closed' : 'Closing ' + w.date,
+      title: w.past
+        ? 'The planner has closed. Brag It is still here.'
+        : (planCount > 0
+            ? 'Your planner is closing. Move what is in it before ' + w.date + '.'
+            : 'The planner side of PlanIt is closing on ' + w.date + '.'),
+      body: planCount > 0
+        ? 'You have ' + planCount + ' ' + (planCount === 1 ? 'thing' : 'things')
+          + ' saved across List It and Organize It. After ' + w.date
+          + ' those two tabs are gone and so is what is in them.'
+        : 'List It and Organize It are both going. There is nothing saved in yours, so there is nothing for you to move.',
+      todo: planCount > 0 ? [
+        'Open List It and Organize It and copy anything you still need into Google Calendar, Apple Calendar, Notion, or paper.',
+        'Your weekly view prints: press Ctrl+P, or Cmd+P on a Mac, and save it as a PDF.',
+        'Anything in Brag It stays exactly where it is. You do not need to touch it.',
+      ] : null,
+      go: planCount > 0 ? ['organize', 'daily'] : null,
+      goLabel: 'Open Organize It',
+      heavy: true,
+    },
+    {
+      key:'staying',
+      eyebrow:'Staying',
+      title:'Brag It is not going anywhere.',
+      body: isParent
+        ? 'Everything you can see about your student stays. What changes is that there will be more of it worth seeing.'
+        : 'The bragsheet is becoming the whole point of PlanIt rather than one tab in it.',
+      points: isParent ? [
+        'View It keeps working exactly as it does now: your student approves you, and you see their activities, honors and certifications, read only.',
+        'They keep control. They can disconnect you whenever they want.',
+        'The planner tabs closing does not affect what you see.',
+      ] : [
+        'Every activity, honor, certification and teacher note you have written stays.',
+        'Résumé export stays, with all four layouts.',
+        'Teacher anecdotes, the skill hexagon and version history all stay.',
+        'Parents keep read-only access through View It, if you approved one.',
+      ],
+    },
+    {
+      key:'coming',
+      eyebrow:'Being built',
+      title:'What we are building instead.',
+      body:'None of this is finished yet. It is what the next few months of PlanIt go into, and we would rather tell you now than surprise you.',
+      points:[
+        'Profiles of applicants who got in, so you can see what a real accepted sheet looks like.',
+        'College fit, based on what is actually on your bragsheet rather than a test score alone.',
+        'Estimated timelines, so you can see how long an activity needs to run before it counts for anything.',
+        'More after that, shaped by what people ask for.',
+      ],
+      soon: true,
+    },
+  ].filter(Boolean);
+
+  const card = cards[i];
+  const last = i === cards.length - 1;
+
+  return (
+    <div className="scrim welcomescrim" role="dialog" aria-modal="true"
+      aria-label="PlanIt is changing">
+      <div className="modal welcome pivot">
+        <div className="welcomehead">
+          <Mark size={34} />
+          <span className={'welcomeeyebrow' + (card.heavy ? ' warn' : '')}>{card.eyebrow}</span>
+          <button className="x" onClick={onClose} aria-label="Close">&times;</button>
+        </div>
+        <div className="modal-body welcomebody">
+          <h2>{card.title}</h2>
+          <p className="pivotbody">{card.body}</p>
+
+          {card.todo && (
+            <div className="pivottodo">
+              <b>What to do</b>
+              <ol>{card.todo.map((t, n) => <li key={n}>{t}</li>)}</ol>
+            </div>
+          )}
+
+          {card.points && (
+            <ul className="welcomelist">
+              {card.points.map((pt, n) => <li key={n}>{pt}</li>)}
+            </ul>
+          )}
+
+          {card.soon && (
+            <p className="pivotsoon">
+              Nothing on this list is in PlanIt today. We will put a note in your
+              Notifications as each one arrives.
+            </p>
+          )}
+
+          {card.go && (
+            <button className="btn sm" onClick={() => { onClose(card.go); }}>
+              {card.goLabel}
+            </button>
+          )}
+        </div>
+        <div className="welcomefoot">
+          <div className="welcomedots" aria-hidden="true">
+            {cards.map((c, n) => <i key={c.key} className={n === i ? 'on' : (n < i ? 'done' : '')} />)}
+          </div>
+          <div className="row" style={{gap:8}}>
+            {i > 0 && <button className="btn ghost" onClick={() => setI(i - 1)}>Back</button>}
+            <button className="btn primary" onClick={() => last ? onClose() : setI(i + 1)}>
+              {last ? 'Got it' : 'Next'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -12771,6 +12958,10 @@ function App({user, onSignOut}){
   const showStreak = (store.settings || DEFAULT_SETTINGS).showStreak !== false;
   // the welcome cards, shown once per account
   const welcomeSeen = !!(store.settings || DEFAULT_SETTINGS).welcomeSeen;
+  /* The pivot notice, also once per account, after the welcome so a brand new
+     account is not told two different things at the same time. */
+  const pivotSeen = (store.settings || DEFAULT_SETTINGS).pivotKey === PIVOT_KEY;
+  const planCount = (store.tasks || []).length + (store.events || []).length;
   const [toastMsg, setToastMsg] = useState(null);
 
   // focus timer state lives here so the shield can cover the whole app
@@ -12944,7 +13135,7 @@ function App({user, onSignOut}){
   useEffect(() => {
     if(!ready || isParent || !tourDone) return;
     const st = store.settings || DEFAULT_SETTINGS;
-    if(!st.welcomeSeen) return;      // one thing on screen at a time
+    if(!st.welcomeSeen || st.pivotKey !== PIVOT_KEY) return;   // one thing on screen at a time
     if(st.canvasSeen || feedsOf(st).length) return;
     const t = setTimeout(() => setCanvasTip(true), 900);
     return () => clearTimeout(t);
@@ -13920,7 +14111,10 @@ function App({user, onSignOut}){
           onSave={d => setStore(s => ({...s, day:d}))} />
       )}
 
-      {streakPop && tourDone && welcomeSeen && showStreak && ReactDOM.createPortal(
+      {/* The streak card queues behind anything that has to be read: a
+          number going up is not what somebody needs to see first on the day
+          they are told the planner is closing. */}
+      {streakPop && tourDone && welcomeSeen && pivotSeen && showStreak && ReactDOM.createPortal(
         <StreakPopup
           streak={sk.streak} prev={sk.prev || sk.best} freezes={sk.freezes}
           state={canRestore ? 'canfreeze'
@@ -13939,7 +14133,18 @@ function App({user, onSignOut}){
           onDone={() => setSettings({...(store.settings || DEFAULT_SETTINGS), welcomeSeen:true})} />
       )}
 
-      {welcomeSeen && !tourDone && ready && (
+      {/* Everyone sees this once, old accounts and new. It comes after the
+          welcome cards and before the spotlight tour, because what it says
+          about List It and Organize It changes what the tour is pointing at. */}
+      {welcomeSeen && !pivotSeen && ready && (
+        <PivotNotice isParent={isParent} planCount={planCount} toast={toast}
+          onClose={go => {
+            setSettings({...(store.settings || DEFAULT_SETTINGS), pivotKey: PIVOT_KEY});
+            if(Array.isArray(go)){ setTab(go[0]); setSub(p => ({...p, [go[0]]: go[1]})); }
+          }} />
+      )}
+
+      {welcomeSeen && pivotSeen && !tourDone && ready && (
         <Tutorial user={user} energyBase={energyBase}
           setEnergyBase={v => setSettings({...(store.settings || DEFAULT_SETTINGS), energyBase:v})}
           goTo={(t, sb) => { setTab(t); if(sb) setSub(p => ({...p, [t]:sb})); }}
